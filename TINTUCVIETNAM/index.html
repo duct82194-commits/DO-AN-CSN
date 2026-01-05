@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VnNews - Tin tức Việt Nam</title>
+    <meta name="theme-color" content="#d32f2f">
+    <meta name="description" content="Ứng dụng tin tức Việt Nam - PWA">
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="VnNews">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: Arial, sans-serif; background: #f5f5f5; }
+        .header { background: linear-gradient(135deg, #d32f2f, #b71c1c); color: white; padding: 1rem; position: sticky; top: 0; z-index: 100; }
+        .container { max-width: 1200px; margin: 0 auto; padding: 0 1rem; }
+        .header-content { display: flex; justify-content: space-between; align-items: center; }
+        .header-actions { display: flex; align-items: center; gap: 1rem; }
+        .online-status { padding: 0.5rem 1rem; border-radius: 20px; font-size: 0.9rem; font-weight: bold; }
+        .online-status.online { background: rgba(76, 175, 80, 0.2); color: #4CAF50; }
+        .online-status.offline { background: rgba(244, 67, 54, 0.2); color: #f44336; }
+        .logo { font-size: 1.5rem; font-weight: bold; }
+        .install-btn { background: #4CAF50; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 25px; cursor: pointer; font-weight: bold; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
+        .nav { background: white; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .nav-list { display: flex; list-style: none; overflow-x: auto; }
+        .nav-link { display: block; padding: 1rem 1.5rem; text-decoration: none; color: #666; border-bottom: 3px solid transparent; }
+        .nav-link.active, .nav-link:hover { color: #d32f2f; border-bottom-color: #d32f2f; }
+        .main { padding: 2rem 0; }
+        .breaking { background: linear-gradient(135deg, #f44336, #e53935); color: white; padding: 1rem; border-radius: 8px; margin-bottom: 2rem; }
+        .controls { display: flex; gap: 1rem; margin-bottom: 2rem; }
+        .btn { padding: 0.75rem 1.5rem; border: none; border-radius: 5px; cursor: pointer; font-weight: 500; }
+        .btn-primary { background: #d32f2f; color: white; }
+        .news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.5rem; }
+        .news-item { background: white; border-radius: 8px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.1); transition: transform 0.3s; }
+        .news-item:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.15); }
+        .news-item.hidden { display: none !important; }
+        .news-image { width: 100%; height: 200px; object-fit: cover; background: #eee; }
+        .news-content { padding: 1.5rem; }
+        .news-category { background: #d32f2f; color: white; padding: 0.25rem 0.75rem; border-radius: 15px; font-size: 0.8rem; }
+        .news-title { font-size: 1.1rem; font-weight: 600; margin: 0.75rem 0; }
+        .news-excerpt { color: #666; font-size: 0.9rem; line-height: 1.5; }
+        .news-meta { display: flex; justify-content: space-between; margin-top: 1rem; font-size: 0.8rem; color: #999; }
+        .toast-container { position: fixed; top: 2rem; right: 2rem; z-index: 1000; }
+        .toast { background: white; padding: 1rem; border-radius: 5px; box-shadow: 0 4px 12px rgba(0,0,0,0.2); margin-bottom: 0.5rem; border-left: 4px solid #4CAF50; }
+        .loading { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: linear-gradient(135deg, #d32f2f, #b71c1c); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .loading-content { text-align: center; color: white; }
+        .spinner { width: 50px; height: 50px; border: 4px solid rgba(255,255,255,0.3); border-top: 4px solid white; border-radius: 50%; animation: spin 1s linear infinite; margin: 1rem auto; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        @media (max-width: 768px) { 
+            .header-content { flex-direction: column; gap: 1rem; } 
+            .header-actions { flex-direction: column; gap: 0.5rem; }
+            .nav-list { justify-content: center; } 
+            .news-grid { grid-template-columns: 1fr; } 
+        }
+        @media (display-mode: standalone) { .install-btn { display: none !important; } }
+        
+        /* Modal styles */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 2000; display: flex; align-items: center; justify-content: center; }
+        .modal-content { background: white; max-width: 800px; width: 90%; max-height: 90vh; border-radius: 10px; overflow: hidden; position: relative; }
+        .modal-header { position: absolute; top: 1rem; right: 1rem; z-index: 10; }
+        .modal-close { background: rgba(0,0,0,0.7); color: white; border: none; width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; }
+        .modal-body { padding: 2rem; overflow-y: auto; max-height: 85vh; }
+        .news-detail-image { width: 100%; max-height: 300px; object-fit: cover; border-radius: 8px; margin-bottom: 1.5rem; }
+        .news-detail-title { font-size: 1.8rem; font-weight: bold; margin-bottom: 1rem; color: #333; }
+        .news-detail-meta { display: flex; gap: 2rem; margin-bottom: 1.5rem; font-size: 0.9rem; color: #666; border-bottom: 1px solid #eee; padding-bottom: 1rem; }
+        .news-detail-content { font-size: 1.1rem; line-height: 1.8; color: #444; }
+        .news-detail-content h3 { margin: 2rem 0 1rem; color: #d32f2f; }
+        .news-detail-content p { margin-bottom: 1rem; }
+        .news-detail-content ul { margin: 1rem 0; padding-left: 2rem; }
+        .news-detail-content li { margin-bottom: 0.5rem; }
+        
+        /* Action buttons in modal */
+        .action-buttons { display: flex; gap: 1rem; margin: 1.5rem 0; padding: 1rem 0; border-top: 1px solid #eee; border-bottom: 1px solid #eee; flex-wrap: wrap; }
+        .action-btn { border: none; padding: 0.75rem 1.5rem; border-radius: 25px; cursor: pointer; font-weight: bold; display: flex; align-items: center; gap: 0.5rem; transition: transform 0.2s; }
+        .action-btn:hover { transform: translateY(-2px); }
+        .action-btn.share { background: #4CAF50; color: white; }
+        .action-btn.save { background: #2196F3; color: white; }
+        .action-btn.print { background: #FF9800; color: white; }
+        .action-btn.delete { background: #f44336; color: white; }
+        
+        /* Saved articles styles */
+        .saved-article-item { border: 1px solid #eee; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; background: #f9f9f9; transition: background 0.2s; }
+        .saved-article-item:hover { background: #f0f0f0; }
+        .saved-article-title { margin: 0 0 0.5rem; color: #333; cursor: pointer; font-size: 1.1rem; }
+        .saved-article-title:hover { color: #d32f2f; }
+        .saved-article-meta { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; color: #666; }
+        .saved-article-date { font-size: 0.8rem; color: #999; margin-top: 0.5rem; }
+        
+        /* Empty state */
+        .empty-state { text-align: center; padding: 2rem; color: #666; }
+        .empty-state p { margin-bottom: 0.5rem; }
+        
+        /* Footer styles */
+        .footer { background: linear-gradient(135deg, #2c3e50, #34495e); color: white; margin-top: 3rem; }
+        .footer-content { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 2rem; padding: 3rem 0; }
+        .footer-section h3, .footer-section h4 { margin-bottom: 1rem; color: #ecf0f1; }
+        .footer-section h3 { font-size: 1.5rem; }
+        .footer-section h4 { font-size: 1.1rem; }
+        .footer-section p { margin-bottom: 0.5rem; line-height: 1.6; color: #bdc3c7; }
+        .contact-info a, .address-info, .social-links a { color: #3498db; text-decoration: none; transition: color 0.3s; }
+        .contact-info a:hover, .social-links a:hover { color: #2980b9; }
+        .social-links { display: flex; flex-direction: column; gap: 0.5rem; }
+        .social-link { display: inline-block; padding: 0.5rem 0; }
+        .footer-bottom { border-top: 1px solid #34495e; padding: 2rem 0; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+        .footer-links { display: flex; gap: 2rem; flex-wrap: wrap; }
+        .footer-links a { color: #bdc3c7; text-decoration: none; transition: color 0.3s; }
+        .footer-links a:hover { color: #3498db; }
+        .copyright { text-align: right; }
+        .copyright p { margin-bottom: 0.25rem; font-size: 0.9rem; color: #95a5a6; }
+        
+        /* Back to top button */
+        .back-to-top { position: fixed; bottom: 2rem; right: 2rem; background: #d32f2f; color: white; border: none; padding: 1rem; border-radius: 50px; cursor: pointer; font-weight: bold; box-shadow: 0 4px 12px rgba(0,0,0,0.3); transition: all 0.3s; z-index: 1000; }
+        .back-to-top:hover { background: #b71c1c; transform: translateY(-2px); }
+        
+        @media (max-width: 768px) { 
+            .action-buttons { flex-direction: column; }
+            .action-btn { justify-content: center; }
+            .saved-article-meta { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+            .footer-content { grid-template-columns: 1fr; text-align: center; }
+            .footer-bottom { flex-direction: column; text-align: center; }
+            .footer-links { justify-content: center; }
+            .copyright { text-align: center; }
+            .social-links { align-items: center; }
+        }
+    </style>
+</head>
+<body>
+    <div id="loading" class="loading">
+        <div class="loading-content">
+            <h2>📰 VnNews</h2>
+            <div class="spinner"></div>
+            <p>Đang tải tin tức...</p>
+        </div>
+    </div>
+
+    <header class="header">
+        <div class="container">
+            <div class="header-content">
+                <div class="logo">📰 VnNews</div>
+                <div class="header-actions">
+                    <div id="online-status" class="online-status">🟢 Online</div>
+                    <button id="install-btn" class="install-btn">📥 Cài đặt App</button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <nav class="nav">
+        <div class="container">
+            <ul class="nav-list">
+                <li><a href="#" data-category="all" class="nav-link active">🏠 Trang chủ</a></li>
+                <li><a href="#" data-category="thoi-su" class="nav-link">🌍 Thời sự</a></li>
+                <li><a href="#" data-category="kinh-te" class="nav-link">📈 Kinh tế</a></li>
+                <li><a href="#" data-category="the-thao" class="nav-link">⚽ Thể thao</a></li>
+                <li><a href="#" data-category="giai-tri" class="nav-link">⭐ Giải trí</a></li>
+                <li><a href="#" data-category="cong-nghe" class="nav-link">💻 Công nghệ</a></li>
+            </ul>
+        </div>
+    </nav>
+
+    <main class="main">
+        <div class="container">
+            <div class="breaking">
+                <strong>⚡ Tin siêu nóng:</strong> Chính phủ công bố chính sách mới hỗ trợ doanh nghiệp nhỏ và vừa
+            </div>
+
+            <div class="controls">
+                <button id="refresh-btn" class="btn btn-primary">🔄 Làm mới</button>
+                <button id="notification-btn" class="btn btn-primary">🔔 Thông báo</button>
+                <button id="saved-btn" class="btn btn-primary">📚 Bài đã lưu</button>
+            </div>
+
+            <div id="news-list" class="news-grid">
+                <!-- Tin tức mẫu -->
+                <article class="news-item" onclick="openNews(1)" style="cursor: pointer;">
+                    <img src="https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=400&h=250&fit=crop&crop=center" alt="Chính phủ công bố chính sách mới" class="news-image">
+                    <div class="news-content">
+                        <span class="news-category">Thời sự</span>
+                        <h3 class="news-title">Chính phủ công bố chính sách mới hỗ trợ doanh nghiệp</h3>
+                        <p class="news-excerpt">Theo thông tin từ các cơ quan chức năng, sự kiện này được đánh giá có tác động tích cực đến nền kinh tế và xã hội.</p>
+                        <div class="news-meta">
+                            <span>👤 Nguyễn Văn A</span>
+                            <span>🕒 5/12/2024</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="news-item" onclick="openNews(2)" style="cursor: pointer;">
+                    <img src="https://images.unsplash.com/photo-1611974789855-9c2a0a7236a3?w=400&h=250&fit=crop&crop=center" alt="Thị trường chứng khoán tăng trưởng" class="news-image">
+                    <div class="news-content">
+                        <span class="news-category">Kinh tế</span>
+                        <h3 class="news-title">Thị trường chứng khoán Việt Nam tăng trưởng mạnh</h3>
+                        <p class="news-excerpt">Các chuyên gia nhận định đây là bước tiến quan trọng trong việc phát triển bền vững của đất nước.</p>
+                        <div class="news-meta">
+                            <span>👤 Trần Thị B</span>
+                            <span>🕒 8/12/2024</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="news-item" onclick="openNews(3)" style="cursor: pointer;">
+                    <img src="https://images.unsplash.com/photo-1574629810360-7efbbe195018?w=400&h=250&fit=crop&crop=center" alt="Đội tuyển Việt Nam chuẩn bị" class="news-image">
+                    <div class="news-content">
+                        <span class="news-category">Thể thao</span>
+                        <h3 class="news-title">Đội tuyển Việt Nam chuẩn bị cho trận đấu quan trọng</h3>
+                        <p class="news-excerpt">Nghiên cứu cho thấy xu hướng này sẽ tiếp tục phát triển mạnh mẽ trong thời gian tới.</p>
+                        <div class="news-meta">
+                            <span>👤 Lê Văn C</span>
+                            <span>🕒 21/12/2024</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="news-item" onclick="openNews(4)" style="cursor: pointer;">
+                    <img src="https://images.unsplash.com/photo-1440404653325-ab127d49abc1?w=400&h=250&fit=crop&crop=center" alt="Phim Việt Nam giành giải" class="news-image">
+                    <div class="news-content">
+                        <span class="news-category">Giải trí</span>
+                        <h3 class="news-title">Phim Việt Nam giành giải thưởng quốc tế</h3>
+                        <p class="news-excerpt">Các bên liên quan đã đạt được thỏa thuận quan trọng sau nhiều vòng đàm phán.</p>
+                        <div class="news-meta">
+                            <span>👤 Phạm Thị D</span>
+                            <span>🕒 13/12/2024</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="news-item" onclick="openNews(5)" style="cursor: pointer;">
+                    <img src="https://images.unsplash.com/photo-1677442136019-21780ecad995?w=400&h=250&fit=crop&crop=center" alt="Công nghệ AI trong giáo dục" class="news-image">
+                    <div class="news-content">
+                        <span class="news-category">Công nghệ</span>
+                        <h3 class="news-title">Công nghệ AI được ứng dụng rộng rãi trong giáo dục</h3>
+                        <p class="news-excerpt">Sự kiện này được kỳ vọng sẽ mang lại nhiều cơ hội mới cho người dân và doanh nghiệp.</p>
+                        <div class="news-meta">
+                            <span>👤 Nguyễn Văn A</span>
+                            <span>🕒 10/12/2024</span>
+                        </div>
+                    </div>
+                </article>
+
+                <article class="news-item" onclick="openNews(6)" style="cursor: pointer;">
+                    <img src="https://images.unsplash.com/photo-1460925895917-afdab827c52f?w=400&h=250&fit=crop&crop=center" alt="Kinh tế số phát triển vượt bậc" class="news-image">
+                    <div class="news-content">
+                        <span class="news-category">Kinh tế</span>
+                        <h3 class="news-title">Kinh tế số Việt Nam phát triển vượt bậc</h3>
+                        <p class="news-excerpt">Theo thông tin từ các cơ quan chức năng, sự kiện này được đánh giá có tác động tích cực đến nền kinh tế.</p>
+                        <div class="news-meta">
+                            <span>👤 Trần Thị B</span>
+                            <span>🕒 10/12/2024</span>
+                        </div>
+                    </div>
+                </article>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-section">
+                    <h3>📰 VnNews</h3>
+                    <p>Ứng dụng tin tức Việt Nam hàng đầu</p>
+                    <p>Cập nhật tin tức nhanh chóng và chính xác</p>
+                </div>
+                
+                <div class="footer-section">
+                    <h4>📞 Liên hệ</h4>
+                    <div class="contact-info">
+                        <p>📱 Hotline: <a href="tel:0343086499" onclick="callHotline(); return false;">0343 086 499</a></p>
+                        <p>📧 Email: <a href="mailto:VnNews@gmail.com" onclick="sendEmail(); return false;">VnNews@gmail.com</a></p>
+                        <p>🌐 Website: <a href="#" onclick="showToast('🌐 Bạn đang ở trang chủ VnNews!'); return false;">www.vnnews.vn</a></p>
+                    </div>
+                </div>
+                
+                <div class="footer-section">
+                    <h4>📍 Địa chỉ</h4>
+                    <div class="address-info">
+                        <p>🏢 Tòa nhà VnNews Tower</p>
+                        <p>📍 123 Đường Nguyễn Huệ</p>
+                        <p>🏙️ Phường 5, Quận 1, TP. Vĩnh Long</p>
+                        <p>Việt Nam</p>
+                    </div>
+                </div>
+                
+                <div class="footer-section">
+                    <h4>🔗 Kết nối</h4>
+                    <div class="social-links">
+                        <a href="#" class="social-link">📘 Facebook</a>
+                        <a href="#" class="social-link">📸 Instagram</a>
+                        <a href="#" class="social-link">🐦 Twitter</a>
+                        <a href="#" class="social-link">📺 YouTube</a>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="footer-bottom">
+                <div class="footer-links">
+                    <a href="#">Điều khoản sử dụng</a>
+                    <a href="#">Chính sách bảo mật</a>
+                    <a href="#">Liên hệ quảng cáo</a>
+                    <a href="#">Hỗ trợ kỹ thuật</a>
+                </div>
+                <div class="copyright">
+                    <p>© 2024 VnNews. Bản quyền thuộc về VnNews Vietnam.</p>
+                    <p>Phát triển bởi <strong>VnNews Tech Team</strong></p>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- Back to top button -->
+    <button id="back-to-top" class="back-to-top" onclick="scrollToTop()" style="display: none;">
+        ⬆️ Lên đầu
+    </button>
+
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- Modal đọc bài báo -->
+    <div id="news-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button class="modal-close" onclick="closeNewsModal()">✕</button>
+            </div>
+            <div class="modal-body" id="modal-body">
+                <!-- Nội dung bài báo sẽ hiển thị ở đây -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal bài báo đã lưu -->
+    <div id="saved-modal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button class="modal-close" onclick="closeSavedModal()">✕</button>
+            </div>
+            <div class="modal-body" id="saved-modal-body">
+                <h2 style="margin-bottom: 1.5rem; color: #d32f2f;">📚 Bài báo đã lưu</h2>
+                <div id="saved-articles-list">
+                    <!-- Danh sách bài báo đã lưu -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

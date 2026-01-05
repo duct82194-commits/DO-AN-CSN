@@ -1,0 +1,326 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test Offline - VnNews PWA</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 2rem; background: #f5f5f5; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 2rem; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+        h1 { color: #d32f2f; text-align: center; }
+        .test-section { margin: 2rem 0; padding: 1rem; border: 1px solid #ddd; border-radius: 5px; }
+        .test-section h3 { color: #333; margin-bottom: 1rem; }
+        .status { padding: 0.5rem 1rem; border-radius: 20px; font-weight: bold; display: inline-block; margin: 0.5rem 0; }
+        .status.online { background: #e8f5e8; color: #4CAF50; }
+        .status.offline { background: #ffebee; color: #f44336; }
+        .btn { background: #d32f2f; color: white; border: none; padding: 0.75rem 1.5rem; border-radius: 5px; cursor: pointer; margin: 0.5rem; }
+        .btn:hover { background: #b71c1c; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .test-result { margin: 1rem 0; padding: 1rem; background: #f9f9f9; border-radius: 5px; }
+        .success { border-left: 4px solid #4CAF50; }
+        .error { border-left: 4px solid #f44336; }
+        .info { border-left: 4px solid #2196F3; }
+        .code { background: #f0f0f0; padding: 0.5rem; border-radius: 3px; font-family: monospace; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test Tính Năng Offline - VnNews PWA</h1>
+        
+        <div class="test-section">
+            <h3>📡 Trạng Thái Kết Nối</h3>
+            <div id="connection-status" class="status">Đang kiểm tra...</div>
+            <p>Trạng thái hiện tại: <span id="navigator-online"></span></p>
+            <button class="btn" onclick="checkConnection()">🔄 Kiểm tra lại</button>
+        </div>
+
+        <div class="test-section">
+            <h3>💾 Service Worker</h3>
+            <div id="sw-status" class="test-result info">Đang kiểm tra Service Worker...</div>
+            <button class="btn" onclick="checkServiceWorker()">🔍 Kiểm tra SW</button>
+            <button class="btn" onclick="unregisterSW()">🗑️ Gỡ bỏ SW</button>
+        </div>
+
+        <div class="test-section">
+            <h3>📱 Cache Storage</h3>
+            <div id="cache-status" class="test-result info">Đang kiểm tra cache...</div>
+            <button class="btn" onclick="checkCache()">📦 Kiểm tra Cache</button>
+            <button class="btn" onclick="clearCache()">🧹 Xóa Cache</button>
+        </div>
+
+        <div class="test-section">
+            <h3>💿 LocalStorage</h3>
+            <div id="storage-status" class="test-result info">Đang kiểm tra localStorage...</div>
+            <button class="btn" onclick="checkLocalStorage()">💾 Kiểm tra Storage</button>
+            <button class="btn" onclick="clearLocalStorage()">🗑️ Xóa Storage</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🌐 Test Offline Mode</h3>
+            <div id="offline-test" class="test-result info">
+                <p><strong>Hướng dẫn test offline:</strong></p>
+                <ol>
+                    <li>Mở DevTools (F12)</li>
+                    <li>Vào tab Network</li>
+                    <li>Tích chọn "Offline" hoặc chọn "Slow 3G"</li>
+                    <li>Reload trang để test</li>
+                </ol>
+            </div>
+            <button class="btn" onclick="simulateOffline()">📱 Mô phỏng Offline</button>
+            <button class="btn" onclick="testOfflineFeatures()">🧪 Test Tính Năng</button>
+        </div>
+
+        <div class="test-section">
+            <h3>📊 Kết Quả Test</h3>
+            <div id="test-results" class="test-result info">
+                <p>Nhấn các nút test ở trên để xem kết quả...</p>
+            </div>
+        </div>
+
+        <div style="text-align: center; margin-top: 2rem;">
+            <a href="index.html" class="btn">🏠 Về Trang Chủ</a>
+            <button class="btn" onclick="runAllTests()">🚀 Chạy Tất Cả Test</button>
+        </div>
+    </div>
+
+    <script>
+        let testResults = [];
+
+        // Check connection status
+        function checkConnection() {
+            const isOnline = navigator.onLine;
+            const statusEl = document.getElementById('connection-status');
+            const navigatorEl = document.getElementById('navigator-online');
+            
+            if (isOnline) {
+                statusEl.className = 'status online';
+                statusEl.textContent = '🟢 Online - Có kết nối internet';
+            } else {
+                statusEl.className = 'status offline';
+                statusEl.textContent = '🔴 Offline - Không có kết nối';
+            }
+            
+            navigatorEl.textContent = `navigator.onLine = ${isOnline}`;
+            addTestResult('Connection', isOnline ? 'PASS' : 'OFFLINE', `Trạng thái: ${isOnline ? 'Online' : 'Offline'}`);
+        }
+
+        // Check Service Worker
+        async function checkServiceWorker() {
+            const statusEl = document.getElementById('sw-status');
+            
+            if ('serviceWorker' in navigator) {
+                try {
+                    const registration = await navigator.serviceWorker.getRegistration();
+                    if (registration) {
+                        statusEl.className = 'test-result success';
+                        statusEl.innerHTML = `
+                            <strong>✅ Service Worker đã đăng ký</strong><br>
+                            Scope: <span class="code">${registration.scope}</span><br>
+                            State: <span class="code">${registration.active ? registration.active.state : 'N/A'}</span>
+                        `;
+                        addTestResult('Service Worker', 'PASS', 'Đã đăng ký và hoạt động');
+                    } else {
+                        statusEl.className = 'test-result error';
+                        statusEl.innerHTML = '<strong>❌ Service Worker chưa được đăng ký</strong>';
+                        addTestResult('Service Worker', 'FAIL', 'Chưa đăng ký');
+                    }
+                } catch (error) {
+                    statusEl.className = 'test-result error';
+                    statusEl.innerHTML = `<strong>❌ Lỗi kiểm tra SW:</strong> ${error.message}`;
+                    addTestResult('Service Worker', 'ERROR', error.message);
+                }
+            } else {
+                statusEl.className = 'test-result error';
+                statusEl.innerHTML = '<strong>❌ Trình duyệt không hỗ trợ Service Worker</strong>';
+                addTestResult('Service Worker', 'FAIL', 'Không hỗ trợ');
+            }
+        }
+
+        // Check Cache
+        async function checkCache() {
+            const statusEl = document.getElementById('cache-status');
+            
+            if ('caches' in window) {
+                try {
+                    const cacheNames = await caches.keys();
+                    if (cacheNames.length > 0) {
+                        let cacheInfo = '<strong>✅ Cache Storage hoạt động</strong><br>';
+                        for (const name of cacheNames) {
+                            const cache = await caches.open(name);
+                            const keys = await cache.keys();
+                            cacheInfo += `📦 <span class="code">${name}</span>: ${keys.length} files<br>`;
+                        }
+                        statusEl.className = 'test-result success';
+                        statusEl.innerHTML = cacheInfo;
+                        addTestResult('Cache Storage', 'PASS', `${cacheNames.length} cache(s) found`);
+                    } else {
+                        statusEl.className = 'test-result error';
+                        statusEl.innerHTML = '<strong>❌ Không có cache nào</strong>';
+                        addTestResult('Cache Storage', 'FAIL', 'Không có cache');
+                    }
+                } catch (error) {
+                    statusEl.className = 'test-result error';
+                    statusEl.innerHTML = `<strong>❌ Lỗi kiểm tra cache:</strong> ${error.message}`;
+                    addTestResult('Cache Storage', 'ERROR', error.message);
+                }
+            } else {
+                statusEl.className = 'test-result error';
+                statusEl.innerHTML = '<strong>❌ Trình duyệt không hỗ trợ Cache API</strong>';
+                addTestResult('Cache Storage', 'FAIL', 'Không hỗ trợ');
+            }
+        }
+
+        // Check LocalStorage
+        function checkLocalStorage() {
+            const statusEl = document.getElementById('storage-status');
+            
+            try {
+                const savedArticles = localStorage.getItem('savedArticles');
+                const cachedNews = localStorage.getItem('cachedNewsData');
+                
+                let storageInfo = '<strong>✅ LocalStorage hoạt động</strong><br>';
+                
+                if (savedArticles) {
+                    const articles = JSON.parse(savedArticles);
+                    storageInfo += `📚 Bài báo đã lưu: ${articles.length}<br>`;
+                }
+                
+                if (cachedNews) {
+                    const news = JSON.parse(cachedNews);
+                    storageInfo += `📰 Tin tức cache: ${Object.keys(news.articles || {}).length} bài<br>`;
+                    storageInfo += `🕒 Cập nhật lần cuối: ${new Date(news.lastUpdated).toLocaleString('vi-VN')}<br>`;
+                }
+                
+                statusEl.className = 'test-result success';
+                statusEl.innerHTML = storageInfo;
+                addTestResult('LocalStorage', 'PASS', 'Có dữ liệu offline');
+            } catch (error) {
+                statusEl.className = 'test-result error';
+                statusEl.innerHTML = `<strong>❌ Lỗi LocalStorage:</strong> ${error.message}`;
+                addTestResult('LocalStorage', 'ERROR', error.message);
+            }
+        }
+
+        // Simulate offline
+        function simulateOffline() {
+            alert('🧪 Để test offline:\n\n1. Mở DevTools (F12)\n2. Tab Network\n3. Chọn "Offline"\n4. Reload trang\n\nHoặc tắt WiFi/4G để test thực tế');
+        }
+
+        // Test offline features
+        function testOfflineFeatures() {
+            const features = [
+                '📱 App vẫn mở được khi offline',
+                '📰 Đọc được tin tức đã cache',
+                '💾 Lưu/xem bài báo đã lưu',
+                '🔄 Hiển thị thông báo offline',
+                '🎨 UI vẫn hoạt động bình thường'
+            ];
+            
+            const testEl = document.getElementById('offline-test');
+            testEl.className = 'test-result info';
+            testEl.innerHTML = `
+                <strong>🧪 Tính năng offline cần test:</strong>
+                <ul>${features.map(f => `<li>${f}</li>`).join('')}</ul>
+                <p><strong>Cách test:</strong> Tắt mạng và thử các tính năng trên</p>
+            `;
+        }
+
+        // Clear cache
+        async function clearCache() {
+            try {
+                const cacheNames = await caches.keys();
+                await Promise.all(cacheNames.map(name => caches.delete(name)));
+                alert('🧹 Đã xóa tất cả cache');
+                checkCache();
+            } catch (error) {
+                alert('❌ Lỗi xóa cache: ' + error.message);
+            }
+        }
+
+        // Clear localStorage
+        function clearLocalStorage() {
+            try {
+                localStorage.removeItem('savedArticles');
+                localStorage.removeItem('cachedNewsData');
+                alert('🗑️ Đã xóa dữ liệu localStorage');
+                checkLocalStorage();
+            } catch (error) {
+                alert('❌ Lỗi xóa localStorage: ' + error.message);
+            }
+        }
+
+        // Unregister Service Worker
+        async function unregisterSW() {
+            try {
+                const registration = await navigator.serviceWorker.getRegistration();
+                if (registration) {
+                    await registration.unregister();
+                    alert('🗑️ Đã gỡ bỏ Service Worker');
+                    checkServiceWorker();
+                } else {
+                    alert('ℹ️ Không có Service Worker để gỡ bỏ');
+                }
+            } catch (error) {
+                alert('❌ Lỗi gỡ bỏ SW: ' + error.message);
+            }
+        }
+
+        // Add test result
+        function addTestResult(test, status, details) {
+            testResults.push({
+                test,
+                status,
+                details,
+                time: new Date().toLocaleTimeString('vi-VN')
+            });
+            updateTestResults();
+        }
+
+        // Update test results display
+        function updateTestResults() {
+            const resultsEl = document.getElementById('test-results');
+            if (testResults.length === 0) {
+                resultsEl.innerHTML = '<p>Chưa có kết quả test...</p>';
+                return;
+            }
+
+            let html = '<strong>📊 Kết quả test:</strong><br><br>';
+            testResults.forEach(result => {
+                const icon = result.status === 'PASS' ? '✅' : result.status === 'FAIL' ? '❌' : '⚠️';
+                html += `${icon} <strong>${result.test}:</strong> ${result.status} - ${result.details} <small>(${result.time})</small><br>`;
+            });
+
+            resultsEl.innerHTML = html;
+        }
+
+        // Run all tests
+        async function runAllTests() {
+            testResults = [];
+            updateTestResults();
+            
+            checkConnection();
+            await checkServiceWorker();
+            await checkCache();
+            checkLocalStorage();
+            
+            alert('🚀 Đã chạy tất cả test! Xem kết quả bên dưới.');
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            checkConnection();
+        });
+
+        // Listen for online/offline events
+        window.addEventListener('online', () => {
+            checkConnection();
+            alert('🌐 Đã kết nối internet!');
+        });
+
+        window.addEventListener('offline', () => {
+            checkConnection();
+            alert('📱 Mất kết nối internet - Chuyển sang chế độ offline');
+        });
+    </script>
+</body>
+</html>
